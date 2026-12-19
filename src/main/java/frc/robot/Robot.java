@@ -14,6 +14,8 @@ import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 
+import edu.wpi.first.math.util.Units;
+import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import frc.robot.subsystems.ElevatorCommands;
@@ -76,7 +78,7 @@ public class Robot extends LoggedRobot {
         Logger.start();
         elevator.setDefaultCommand(ElevatorCommands.ElevCommand(elevator,
             () -> -controller.getLeftY(), 
-            () -> -controller.getRightX()));
+            () -> controller.getRightX()));
 
     }
 
@@ -107,8 +109,25 @@ public class Robot extends LoggedRobot {
     public void teleopInit() {}
 
     /** This function is called periodically during operator control. */
+    Command positionCommand;
     @Override
-    public void teleopPeriodic() {}
+    public void teleopPeriodic() {
+        if (controller.rightTrigger( 0.5).getAsBoolean()) {
+        //  // Here, we set the constant setpoint of 0.75 meters.
+            if (positionCommand == null) {
+                positionCommand = ElevatorCommands.SetElevatorPosition(elevator, Units.inchesToMeters(30));
+                CommandScheduler.getInstance().schedule(positionCommand);
+            }
+        }
+        if (controller.leftTrigger( 0.5).getAsBoolean()) {
+            if (positionCommand != null) {
+                positionCommand.end(true);
+                positionCommand.cancel();
+                positionCommand = null;
+            }
+        }
+        
+    }
 
     /** This function is called once when test mode is enabled. */
     @Override

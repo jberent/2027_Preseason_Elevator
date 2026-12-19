@@ -1,25 +1,22 @@
 package frc.robot.subsystems;
 
-import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.controller.PIDController;
-import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.system.plant.LinearSystemId;
 import edu.wpi.first.wpilibj.simulation.DCMotorSim;
-import edu.wpi.first.wpilibj.simulation.ElevatorSim;
 
 public class ElevatorIOSim implements ElevatorIO {
-    static final DCMotor gearbox = DCMotor.getNEO(2);
-    static final double Kp = 0.0;
+    //static final DCMotor gearbox = DCMotor.getNEO(2);
+    static final double Kp = 0.05;
     static final double Kd = 0.0;
     static final double Ks = 0.0;
     static final double Kv = 0.1;
+    static final double Jmotor = 0.001;    // The moment of inertia J of the DC motor. NEO istself is ~ 0.0002
+    // ElevatorSim elevator = new ElevatorSim( // not really using this, right now
+    //         Kv, 1, gearbox, ElevatorSubsystem.minHeight, ElevatorSubsystem.maxHeight,
+    //         false, 0);
 
-    ElevatorSim elevator = new ElevatorSim( // not really using this, right now
-            Kv, 1, gearbox, ElevatorSubsystem.minHeight, ElevatorSubsystem.maxHeight,
-            false, 0);
-
-    DCMotorSim left = new DCMotorSim(LinearSystemId.createDCMotorSystem(DCMotor.getNEO(1), 0.01,  ElevatorSubsystem.motorReduction), DCMotor.getNEO(1));
-    DCMotorSim right = new DCMotorSim(LinearSystemId.createDCMotorSystem(DCMotor.getNEO(1), 0.01, ElevatorSubsystem.motorReduction), DCMotor.getNEO(1));
+    DCMotorSim left = new DCMotorSim(LinearSystemId.createDCMotorSystem(ElevatorSubsystem.getMotorInfo(), Jmotor,  ElevatorSubsystem.motorReduction), ElevatorSubsystem.getMotorInfo());
+    DCMotorSim right = new DCMotorSim(LinearSystemId.createDCMotorSystem(ElevatorSubsystem.getMotorInfo(), Jmotor, ElevatorSubsystem.motorReduction), ElevatorSubsystem.getMotorInfo());
 
     double leftAppliedVolts = 0.0;
     double rightAppliedVolts = 0.0;
@@ -36,17 +33,17 @@ public class ElevatorIOSim implements ElevatorIO {
             rightAppliedVolts = rightFFVolts + rightPID.calculate(right.getAngularVelocityRadPerSec());
         }
       
-        var common = Math.min(Math.abs( leftAppliedVolts),
-                              Math.abs(rightAppliedVolts));
+        // var common = Math.min(Math.abs( leftAppliedVolts),
+        //                       Math.abs(rightAppliedVolts));
 
-        var feed = Math.signum( leftAppliedVolts)
-                 + Math.signum(rightAppliedVolts) * common / 2;
+        // var feed = Math.signum( leftAppliedVolts)
+        //          + Math.signum(rightAppliedVolts) * common / 2;
       
         // Update simulation state
-        var elevatorVolts = feed; // leftAppliedVolts - rightAppliedVolts; // up and down
+        //var elevatorVolts = feed; // leftAppliedVolts - rightAppliedVolts; // up and down
       
-        elevator.setInputVoltage(MathUtil.clamp(elevatorVolts, -12, 12));
-        elevator.update(0.02);
+        //elevator.setInputVoltage(MathUtil.clamp(elevatorVolts, -12, 12));
+        //elevator.update(0.02);
       
         left.setInputVoltage(leftAppliedVolts);
         if (leftAppliedVolts == 0){
@@ -63,13 +60,17 @@ public class ElevatorIOSim implements ElevatorIO {
         // how much belt fed into/out-of the elevator
         double beltPositionLeft = ElevatorSubsystem.GetBeltPosition(left.getAngularPositionRad());
         double beltPositionRight = ElevatorSubsystem.GetBeltPosition(right.getAngularPositionRad());
-        double beltHeight = ElevatorSubsystem.GetHeight(beltPositionLeft + beltPositionRight);
+        double beltHeight = ElevatorSubsystem.GetElevatorPosition(beltPositionLeft + beltPositionRight);
 
         if (Double.isNaN(beltHeight)) {
             left.setAngle(inputs.leftPositionRad); //reset
             right.setAngle(inputs.rightPositionRad); //reset
             left.setAngularVelocity(0);
             right.setAngularVelocity(0);
+            beltHeight = ElevatorSubsystem.GetElevatorPosition(
+                ElevatorSubsystem.GetBeltPosition(left.getAngularPositionRad()) + 
+                ElevatorSubsystem.GetBeltPosition(right.getAngularPositionRad()));
+
         }
 
       
@@ -86,12 +87,13 @@ public class ElevatorIOSim implements ElevatorIO {
       
         double beltPosition = ElevatorSubsystem.GetBeltPosition(inputs.rightPositionRad - inputs.leftPositionRad);
         double beltVelocity = inputs.rightVelocityRadPerSec - inputs.leftVelocityRadPerSec;
-      
+        
         inputs.armPositionRad = ElevatorSubsystem.GetArmPosition(beltPosition);
         inputs.armVelocityRadPerSec = ElevatorSubsystem.GetArmVelocity(beltVelocity);
-      
+        
         inputs.elevatorPosition = beltHeight;
-        inputs.elevatorVelocity = 0;
+
+        inputs.elevatorVelocity = (inputs.rightVelocityRadPerSec + inputs.leftVelocityRadPerSec) * ElevatorSubsystem.pulleyRadius / 2;
     }
 
     @Override
